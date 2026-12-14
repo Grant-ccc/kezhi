@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     worker_retry_base_seconds: int = Field(default=5, ge=1, le=300)
     worker_poll_seconds: float = Field(default=2, ge=0.1, le=60)
     worker_task_timeout_seconds: int = Field(default=120, ge=1, le=3600)
+    model_mode: Literal["local", "cloud"] = "local"
+    deepseek_api_key: SecretStr | None = Field(default=None, repr=False)
+    deepseek_model: str = "deepseek-flash"
     dashscope_api_key: SecretStr | None = Field(default=None, repr=False)
     dashscope_workspace_id: str = ""
     dashscope_region: Literal["cn-beijing", "ap-southeast-1"] = "cn-beijing"

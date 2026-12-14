@@ -123,3 +123,36 @@ class BailianEmbedding:
         if request_id is not None and (not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", request_id)):
             raise ValueError
         return tuple(ordered[index] for index in range(count)), total, request_id
+
+
+class OllamaEmbedding:
+    model = "qwen3-embedding:0.6b"
+    profile = "ollama:qwen3-embedding:0.6b:1024:raw-v1"
+
+    def __init__(self, settings: Settings):
+        if settings.embedding_dimensions != 1024:
+            raise EmbeddingError("EMBEDDING_SCHEMA_MISMATCH", "本地模型需要 1024 维向量")
+        self.timeout = settings.embedding_timeout_seconds
+
+    def embed(self, texts, *, kind):
+        start = monotonic()
+        try:
+            response = httpx.post("http://127.0.0.1:11434/api/embed", trust_env=False,
+                                  json={"model": self.model, "input": list(texts), "truncate": False},
+                                  timeout=self.timeout)
+            response.raise_for_status()
+            data = response.json()
+            rows = data["embeddings"]
+            if len(rows) != len(texts) or any(len(row) != 1024 or not all(map(math.isfinite, row))
+                                             or not math.hypot(*row) for row in rows):
+                raise ValueError
+            return EmbeddingBatch(tuple(map(tuple, rows)), self.profile, self.model,
+                                  data.get("prompt_eval_count"), None, round((monotonic() - start) * 1000))
+        except httpx.HTTPError:
+            raise EmbeddingError("EMBEDDING_UNAVAILABLE", "请检查 Ollama 和本地向量模型") from None
+        except (TypeError, ValueError, KeyError):
+            raise EmbeddingError("EMBEDDING_INVALID_RESPONSE", "本地向量格式错误") from None
+
+
+def embedding_provider(settings):
+    return OllamaEmbedding(settings) if settings.model_mode == "local" else BailianEmbedding(settings)

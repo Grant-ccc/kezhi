@@ -47,7 +47,7 @@ function UploadDialog({ user, courseId, existing, onClose, onSaved }: { user:Use
     <form onSubmit={submit}>
       <label>资料标题<input required maxLength={255} value={title} onChange={e=>{setTitle(e.target.value);requestKey.current=crypto.randomUUID()}}/></label>
       <label className="file-drop"><Upload size={27}/><strong>{file?.name ?? '选择一份课程资料'}</strong><span>文本型 PDF、UTF-8 TXT 或 Markdown · 最大 10 MiB</span><input type="file" accept=".pdf,.txt,.md" aria-label="选择资料文件" required onChange={e=>changeFile(e.target.files?.[0])}/></label>
-      <p className="material-hint">文件保存后可以下载和管理；检索索引与问答将在后续阶段开放。</p>
+      <p className="material-hint">资料状态变为“可检索”后，就能在课程中提问。</p>
       {existing&&<p className="material-hint">替换后原版本将退出检索，新文件会生成新的正文版本。</p>}
       {error&&<p role="alert" className="error"><CircleAlert size={16}/>{error}</p>}
       <div className="dialog-actions"><button type="button" className="button secondary" disabled={busy} onClick={onClose}>取消</button><button className="button primary" disabled={busy||!file}>{busy?<LoaderCircle size={16} className="spin"/>:<Upload size={16}/>} {busy?'正在保存':'保存资料'}</button></div>
@@ -70,7 +70,7 @@ function ChunksDialog({doc,onClose}:{doc:Material;onClose:()=>void}) {
   useEffect(()=>{let cancelled=false;setData(null);setError('');api<ChunkList>(`/documents/${doc.id}/chunks?page=${page}`).then(value=>{if(!cancelled)setData(value)}).catch(error=>{if(!cancelled)setError(errorMessage(error))});return()=>{cancelled=true}},[doc.id,page])
   return <Modal title="查看正文分块" onClose={onClose}>
     <p className="dialog-copy">{doc.title} · 版本 {data?.content_version ?? doc.content_version}</p>
-    <p className="material-hint">{data?.searchable?'当前版本已完成向量化，可供授权检索使用。课程问答尚未开放。':'当前是正文预处理结果；完成向量化后才能用于检索。'}</p>
+    <p className="material-hint">{data?.searchable?'当前版本已完成向量化，可供授权检索使用。':'当前是正文预处理结果；完成向量化后才能用于检索。'}</p>
     {error&&<p role="alert" className="error">{error}</p>}
     {!data&&!error&&<p className="material-hint">正在读取分块…</p>}
     {data&&<><p className="material-hint">共 {data.total} 个片段</p><div className="chunks-preview">{data.items.map(chunk=><section key={chunk.chunk_index} className="chunk-preview"><p>片段 {chunk.chunk_index+1}{chunk.page_number?` · 第 ${chunk.page_number} 页`:''}{chunk.section_title?` · ${chunk.section_title}`:''}</p><pre>{chunk.content}</pre></section>)}</div>{data.total>data.page_size&&<div className="pagination"><button className="button secondary" disabled={page===1} onClick={()=>setPage(page-1)}>上一页</button><span>{page}</span><button className="button secondary" disabled={page*data.page_size>=data.total} onClick={()=>setPage(page+1)}>下一页</button></div>}</>}
@@ -100,7 +100,7 @@ export function DocumentCollection({user,courseId,compact=false}:{user:User;cour
   }
   useEffect(()=>{setPage(1);setKind('ALL')},[courseId])
   useEffect(()=>{void load();return()=>{serial.current++}},[courseId,page,search,kind])
-  useEffect(()=>{if(!result.items.some(doc=>doc.status==='PROCESSING'))return;const timer=setInterval(()=>{void load(true)},3000);return()=>clearInterval(timer)},[result.items,courseId,page,search,kind])
+  useEffect(()=>{if(!result.items.some(doc=>doc.status==='PROCESSING'||doc.status==='PARSED'))return;const timer=setInterval(()=>{void load(true)},3000);return()=>clearInterval(timer)},[result.items,courseId,page,search,kind])
   async function saved() {setUpload(null);setRename(null);setNotice('资料已保存');await load()}
   async function remove() {
     if(!deleting)return;setBusy(true);setError('')
@@ -123,7 +123,7 @@ export function DocumentCollection({user,courseId,compact=false}:{user:User;cour
     {error&&<p role="alert" className="error-banner"><CircleAlert size={17}/>{error}</p>}
     {loading?<div className="loading-block"><LoaderCircle className="spin"/>正在读取资料</div>:visible.length===0?<div className="small-empty"><FolderOpen size={32}/><p>{kind==='TEACHING'?'还没有教师资料':kind==='NOTE'?'还没有私人笔记':'这里还没有资料'}</p><small>{courseId?'上传第一份资料，开始积累你的课程知识。':'在课程工作台上传后，你的资料会出现在这里。'}</small>{!courseId&&<Link className="button secondary" to="/courses">去课程中心</Link>}</div>:<div className="material-list">{visible.map(doc=><article className="material-card" key={doc.id}><div className={`file-emblem ${doc.kind==='NOTE'?'private':''}`}><FileText size={23}/></div><div className="material-body"><div className="material-heading"><h3>{doc.title}</h3><span className={`material-kind ${doc.kind==='NOTE'?'private':''}`}>{doc.kind==='NOTE'?<><LockKeyhole size={12}/>仅本人</>:'课程公共'}</span></div><p>{doc.course_name} · {doc.original_filename}</p><div className="material-meta"><span>{byteSize(doc.size_bytes)}</span><span>版本 {doc.content_version}</span><span>{materialStatus(doc)}</span>{doc.chunk_count>0&&<span>{doc.chunk_count} 个片段</span>}</div>{doc.processing_error&&<p className="processing-error">{doc.processing_error}</p>}<div className="material-actions"><a className="material-action" href={`/api/v1/documents/${doc.id}/download`}><Download size={14}/>下载</a>{doc.media_type!=='application/pdf'&&<button className="material-action" onClick={()=>openPreview(doc)}><BookOpen size={14}/>查看正文</button>}{(doc.status==='PARSED'||doc.status==='READY')&&<button className="material-action" onClick={()=>setChunks(doc)}><Library size={14}/>查看分块</button>}{doc.can_retry&&<button className="material-action" disabled={retrying===doc.id} onClick={()=>retry(doc)}><RefreshCw size={14}/>重试处理</button>}{doc.can_manage&&<><button className="material-action" onClick={()=>setRename(doc)}><Pencil size={14}/>改名</button>{doc.can_replace&&<button className="material-action" onClick={()=>setUpload(doc)}><RefreshCw size={14}/>替换</button>}<button className="material-action delete" onClick={()=>setDeleting(doc)}><Trash2 size={14}/>删除</button></>}</div></div></article>)}</div>}
     {result.total>result.page_size&&<div className="pagination"><button className="button secondary" disabled={page===1} onClick={()=>setPage(page-1)}>上一页</button><span>{page}</span><button className="button secondary" disabled={page*result.page_size>=result.total} onClick={()=>setPage(page+1)}>下一页</button></div>}
-    <p className="material-hint"><LockKeyhole size={14}/>文件访问由服务端校验。课程问答尚未开放。</p>
+    <p className="material-hint"><LockKeyhole size={14}/>文件访问由服务端校验。</p>
     {upload&&<UploadDialog user={user} courseId={upload===true?courseId!:upload.course_id} existing={upload===true?undefined:upload} onClose={()=>setUpload(null)} onSaved={saved}/>}
     {rename&&<RenameDialog doc={rename} onClose={()=>setRename(null)} onSaved={saved}/>}
     {deleting&&<Modal title="删除这份资料？" onClose={()=>{if(!busy)setDeleting(null)}}><p className="dialog-copy">「{deleting.title}」将从资料列表移除，文件下载与后续检索访问会立即停止。</p><div className="dialog-actions"><button className="button secondary" disabled={busy} onClick={()=>setDeleting(null)}>保留资料</button><button className="button danger" disabled={busy} onClick={remove}>确认删除</button></div></Modal>}
@@ -143,5 +143,22 @@ export function CourseWorkspace({user}:{user:User}) {
   useEffect(()=>{let cancelled=false;setData(null);setError('');api<Workspace>(`/courses/${courseId}/workspace`).then(value=>{if(!cancelled)setData(value)}).catch(error=>{if(!cancelled)setError(errorMessage(error))});return()=>{cancelled=true}},[courseId])
   if(error)return <main className="content"><Link className="back-link" to="/courses"><ChevronLeft size={17}/>返回课程中心</Link><div role="alert" className="error-banner">{error}</div></main>
   if(!data)return <div className="loading-block"><LoaderCircle className="spin"/>正在打开课程</div>
-  return <main className="content workspace-content"><Link className="back-link" to="/courses"><ChevronLeft size={17}/>返回课程中心</Link><div className="workspace-title"><div><p className="eyebrow">{data.course.code}</p><h1>{data.course.name}</h1></div><span className="label-tag">课程工作台</span></div><div className="workspace materials-workspace"><section className="materials-pane"><h2><Library size={18}/>课程资料</h2><DocumentCollection user={user} courseId={Number(courseId)} compact/></section><RetrievalPanel key={courseId} courseId={Number(courseId)}/></div></main>
+  return <main className="content workspace-content"><Link className="back-link" to="/courses"><ChevronLeft size={17}/>返回课程中心</Link><div className="workspace-title"><div><p className="eyebrow">{data.course.code}</p><h1>{data.course.name}</h1></div>{user.role==='TEACHER'?<Roster courseId={Number(courseId)}/>:<span className="label-tag">课程工作台</span>}</div><div className="workspace materials-workspace"><section className="materials-pane"><h2><Library size={18}/>课程资料</h2><DocumentCollection user={user} courseId={Number(courseId)} compact/></section><RetrievalPanel key={courseId} courseId={Number(courseId)}/></div></main>
+}
+
+function Roster({courseId}:{courseId:number}){
+  const [rows,setRows]=useState<{username:string;display_name:string}[]|null>(null)
+  const [error,setError]=useState('')
+  async function show(){
+    setError('')
+    try{setRows(await api<NonNullable<typeof rows>>('/courses/'+courseId+'/roster'))}
+    catch(e){setError(errorMessage(e))}
+  }
+  return <div><button className="button secondary" onClick={show}>选课名单</button>
+    {error&&<p className="error">{error}</p>}
+    {rows&&<Modal title={'已选学生 · '+rows.length+' 人'} onClose={()=>setRows(null)}>
+      {!rows.length&&<p>暂时没有人选课。</p>}
+      {rows.map(row=><p className="roster-entry" key={row.username}>{row.display_name} · {row.username}</p>)}
+    </Modal>}
+  </div>
 }

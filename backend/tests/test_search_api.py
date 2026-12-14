@@ -37,7 +37,7 @@ def indexed(course, monkeypatch):
     identifier = parsed(course)
     assert run_once(document_id=identifier, provider=SyntheticProvider())['status'] == 'ready'
     provider = QueryProvider()
-    monkeypatch.setattr(retrieval, 'BailianEmbedding', lambda _: provider)
+    monkeypatch.setattr(retrieval, 'embedding_provider', lambda _: provider)
     return identifier, provider
 
 
@@ -66,7 +66,7 @@ def test_authenticated_results_and_idempotency(client, course, indexed):
 
 def test_no_authorized_ready_sources_does_not_call_model(client, course, monkeypatch):
     provider = QueryProvider()
-    monkeypatch.setattr(retrieval, 'BailianEmbedding', lambda _: provider)
+    monkeypatch.setattr(retrieval, 'embedding_provider', lambda _: provider)
     login(client)
     result = post(client, course).json()
     assert result['status'] == 'SUCCEEDED' and result['items'] == []

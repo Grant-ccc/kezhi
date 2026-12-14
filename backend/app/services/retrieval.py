@@ -6,8 +6,8 @@ from app.core.config import get_settings
 from app.core.db import read_connection, transaction
 from app.core.errors import BusinessError
 from app.migrate import vector_dimension
-from app.models.embedding import BailianEmbedding, EmbeddingError
-from app.retrieval.search import AUTHORIZED_FROM, search
+from app.models.embedding import embedding_provider, EmbeddingError
+from app.retrieval.search import AUTHORIZED_FROM, LOCAL_MAX_DISTANCE, search
 from app.services.courses import lock_course
 from app.services.documents import require_course_access
 
@@ -39,7 +39,7 @@ def present(cursor, row, user):
               'status': row['status'], 'error_code': row['error_code'], 'items': [],
               'query_tokens': call.get('total_tokens') if call else None,
               'usage_known': bool(call and call.get('total_tokens') is not None),
-              'notice': '检索片段不等于回答依据充分，请核对原文；尚未生成答案。'}
+              'notice': '请核对下方片段与引用。'}
     if row['status'] != 'SUCCEEDED':
         return result
     evidence = decode(row['evidence'], [])
@@ -85,7 +85,7 @@ def submit(user, course_id, question, request_key):
         if cursor.fetchone()['n'] >= settings.retrieval_requests_per_minute:
             raise BusinessError(429, 'RETRIEVAL_RATE_LIMIT', '检索过于频繁，请一分钟后再试')
         try:
-            provider = BailianEmbedding(settings)
+            provider = embedding_provider(settings)
         except EmbeddingError:
             raise BusinessError(503, 'EMBEDDING_NOT_CONFIGURED', '检索模型尚未配置，请联系维护者') from None
         if vector_dimension(cursor) != settings.embedding_dimensions:
@@ -124,6 +124,14 @@ def submit(user, course_id, question, request_key):
         if row['status'] == 'PROCESSING':
             hits = search(cursor, actor_id=user['id'], course_id=course_id, profile=provider.profile,
                           query_vector=result.vectors[0], dimensions=settings.embedding_dimensions, top_k=2)
+            # 同一类资料占满前两位时，用同一问题向量补查一次另一类，权限条件不变。
+            if user['role'] == 'STUDENT' and hits and len({h['kind'] for h in hits}) == 1:
+                other = 'NOTE' if hits[0]['kind'] == 'TEACHING' else 'TEACHING'
+                more = search(cursor, actor_id=user['id'], course_id=course_id, profile=provider.profile,
+                              query_vector=result.vectors[0], dimensions=settings.embedding_dimensions,
+                              top_k=1, kind=other)
+                if more and (settings.model_mode == 'cloud' or more[0]['distance'] <= LOCAL_MAX_DISTANCE):
+                    hits = [*hits, more[0]]
             evidence = [{'chunk_id': hit['chunk_id'], 'content_version': hit['content_version'], 'distance': float(hit['distance'])} for hit in hits]
             cursor.execute("UPDATE retrieval_requests SET evidence=%s,status='SUCCEEDED',completed_at=UTC_TIMESTAMP(6) WHERE id=%s AND status='PROCESSING' AND deadline_at>UTC_TIMESTAMP(6)", (json.dumps(evidence), request_id))
             if cursor.rowcount:

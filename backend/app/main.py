@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.core.config import get_settings
-from app.core.db import read_connection
+from app.core.db import read_connection, transaction
 from app.core.errors import BusinessError
 from app.core.security import COOKIE_NAME, create_token, current_user, hasher, verify_password
 from app.services import courses
@@ -93,7 +93,7 @@ class NewCourse(CoursePayload):
 def health():
     with read_connection() as connection, connection.cursor() as cursor:
         cursor.execute("SELECT 1 AS ok")
-    return {"status": "ok", "database": "seekdb", "models_configured": False, "milestone": "documents"}
+    return {"status": "ok", "database": "seekdb", "milestone": "rag", "mode": get_settings().model_mode}
 
 
 @app.post("/api/v1/auth/login")
@@ -161,3 +161,32 @@ def enroll(course_id: int, user: User):
 @app.delete("/api/v1/courses/{course_id}/enrollment")
 def withdraw(course_id: int, user: User):
     return courses.change_enrollment(user, course_id, False)
+
+
+class Profile(BaseModel):
+    display_name: Text
+    current_password: str | None = Field(default=None, max_length=256)
+    new_password: str | None = Field(default=None, min_length=8, max_length=256)
+
+
+@app.put("/api/v1/auth/me")
+def update_profile(payload: Profile, user: User):
+    with transaction() as db, db.cursor() as cursor:
+        if payload.new_password is not None:
+            cursor.execute("SELECT password_hash FROM users WHERE id=%s FOR UPDATE", (user["id"],))
+            if not verify_password(payload.current_password or "", cursor.fetchone()["password_hash"]):
+                raise BusinessError(403, "WRONG_PASSWORD", "当前密码不正确")
+            cursor.execute("UPDATE users SET password_hash=%s WHERE id=%s", (hasher.hash(payload.new_password), user["id"]))
+        cursor.execute("UPDATE users SET display_name=%s WHERE id=%s", (payload.display_name, user["id"]))
+    return {**user, "display_name": payload.display_name}
+
+
+@app.get("/api/v1/courses/{course_id}/roster")
+def roster(course_id: int, user: User):
+    courses.require_teacher(user)
+    with read_connection() as db, db.cursor() as cursor:
+        courses.require_manager(cursor, user["id"], course_id)
+        cursor.execute("""SELECT u.username,u.display_name,e.enrolled_at
+            FROM enrollments e JOIN users u ON u.id=e.student_id
+            WHERE e.course_id=%s AND e.status='ACTIVE' ORDER BY u.username""", (course_id,))
+        return cursor.fetchall()

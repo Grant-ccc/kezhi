@@ -1,4 +1,4 @@
-"""Run with python -m app.workers.documents [--once | --drain]. No model calls."""
+"""Run with python -m app.workers.documents [--once | --drain]. Use --local-index to also run local embeddings."""
 import argparse
 import hashlib
 import json
@@ -84,16 +84,27 @@ def run_once(*, document_id: int | None = None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Parse pending course documents without selecting an Embedding model")
+    parser = argparse.ArgumentParser(description="Parse pending course documents and optionally run Ollama locally")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--once", action="store_true", help="Process at most one due task")
     mode.add_argument("--drain", action="store_true", help="Process due tasks until idle; future retries wait for a later run")
     parser.add_argument("--document-id", type=int, help="Limit processing to one document (local diagnostics)")
+    parser.add_argument("--local-index", action="store_true", help="解析并自动用本机 Ollama 建立向量")
     args = parser.parse_args()
+    if args.local_index:
+        from app.models.embedding import OllamaEmbedding
+        from app.workers import vectors
+        if get_settings().model_mode != "local":
+            parser.error("--local-index 只能用于本地模式")
+        provider = OllamaEmbedding(get_settings())
     logging.basicConfig(level=logging.INFO)
     try:
         while True:
             result = run_once(document_id=args.document_id)
+            if args.local_index and result["status"] == "idle":
+                job = claim_job(document_id=args.document_id, stage="EMBEDDING")
+                if job:
+                    result = {"document_id": job["document_id"], "status": vectors.process_job(job, provider)}
             if result["status"] != "idle" or args.once or args.drain:
                 print(json.dumps(result), flush=True)
             if args.once or (args.drain and result["status"] == "idle"):

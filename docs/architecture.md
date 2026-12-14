@@ -1,6 +1,6 @@
 # 课程学习助手技术架构初稿
 
-前端使用 React，后端使用 Python FastAPI。首版按模块组织一个后端应用，另启用同代码仓库的资料处理 worker；SeekDB 承担关系数据和向量数据。首版已选择百炼向量化和 DeepSeek 回答，具体回答模型及整体效果仍待验证。
+前端使用 React，后端使用 Python FastAPI。首版按模块组织一个后端应用，另启用同代码仓库的资料处理 worker；SeekDB 承担关系数据和向量数据。下文保留早期方案。当前默认本地 Ollama 双模型，百炼及 DeepSeek 为可选配置。以 [当前运行说明](../README.md) 和 [现场验证](verification/现场验证.md) 为准。
 
 ## 系统分层
 

@@ -1,11 +1,13 @@
-# 课程学习助手数据库设计初稿
+# 课程学习助手数据库设计
 
-版本：0.5。使用一个 SeekDB 数据库管理关系数据和向量。现有 12 张表，包含新增的 retrieval_requests；任务阶段/审计与 1024 维向量列已迁移。资料解析、向量发布和登录后的资料检索已实现；使用精确排序，未增加 ANN 索引，生成问答仍是目标设计。
+版本：0.5。使用一个 SeekDB 数据库管理关系数据和向量。现有 12 张表，包含新增的 retrieval_requests；任务阶段/审计与 1024 维向量列已迁移。资料解析、向量发布和登录后的资料检索已实现；使用精确排序，未增加 ANN 索引，问答按单轮保存。本地 Qwen 和可选云端使用不同向量标识。
 
 ## ER 图
 
 ```mermaid
 erDiagram
+    USERS ||--o{ COURSES : creates
+    USERS ||--o{ INDEX_JOBS : requests
     USERS ||--o{ COURSE_TEACHERS : teaches
     COURSES ||--o{ COURSE_TEACHERS : assigned
     USERS ||--o{ ENROLLMENTS : enrolls
@@ -129,7 +131,7 @@ TEACHING 的所有者须为该课任课教师；NOTE 的所有者须为该课有
 - `id`：主键；`user_id` → users；`course_id` → courses。
 - `title`、`created_at`、`updated_at`。
 
-课程范围固定。首版一个会话可有多次独立问答，但历史消息不自动作为模型上下文。
+课程范围固定。表结构允许一个会话包含多轮，当前每次独立提问建一个会话，不把历史消息送给模型。
 
 ### qa_messages 问答轮次
 
@@ -139,11 +141,11 @@ TEACHING 的所有者须为该课任课教师；NOTE 的所有者须为该课有
 - `status`：PROCESSING / SUCCEEDED / INSUFFICIENT_EVIDENCE / FAILED。
 - `model_provider`、`model_version`、`prompt_version`、`retrieval_config_version`、`embedding_profile`。
 - `input_tokens`、`output_tokens`、`estimated_cost`、`currency`（费用未知时可空，不伪填 0）。
-- `attempt_count`、`model_calls`（JSON）：逐次记录供应商请求编号、结果/错误码、模型快照、区域、耗时、实际返回的 Token、单价及价格版本、估算费用；不记录密钥或原始私人正文。
+- `attempt_count`、`model_calls`（JSON）：当前记录尝试次数、服务商、成功模型及生成耗时或失败码，回答阶段的明细及成本字段预留。
 - `usage_complete`：所有尝试是否都有完整用量；存在未知计费尝试时聚合费用标记为不完整，不能只累加已知值后宣称总成本。
 - `retrieval_ms`、`generation_ms`、`total_ms`、`error_code`、`created_at`、`completed_at`。
 
-一行表示一轮问题与回答，不是单条聊天气泡。回答保存时与引用一起提交；先检查会话所有权，再处理幂等键。同会话重复 request_key 返回已有状态或结果；相同键但内容不同返回 409。数据库唯一约束避免并发重复提交触发两次生成。上游请求超时后的重试可能另行计费，不能承诺外部服务恰好一次计费。
+一行表示一轮问题与回答，不是单条聊天气泡。回答保存时与引用一起提交；先检查会话所有权，再处理幂等键。会话按单轮创建，检索记录通过 user_id、course_id、request_key 关联会话及消息。在课程锁内查询同键已有结果；相同键但内容不同返回 409。同一检索的问答靠课程锁串行检查及写入 PROCESSING 防重。上游请求超时后的重试可能另行计费，不能承诺外部服务恰好一次计费。
 
 ### answer_evidence 检索证据与回答引用
 
@@ -151,7 +153,7 @@ TEACHING 的所有者须为该课任课教师；NOTE 的所有者须为该课有
 - `retrieval_rank`、`retrieval_score`（可空）、`sent_to_model`、`citation_number`（未被显式引用时为空）、`created_at`。
 - 唯一约束：`(message_id, chunk_id)` 和 `(message_id, citation_number)`，允许多行空 citation_number。
 
-保存实际 Top-K 的全部命中与排名，用 sent_to_model 标明经过上下文长度裁剪后实际送入模型的片段；模型展示的引用是其中 citation_number 非空的子集。只有 sent_to_model 为真的片段可被标为引用。
+保存实际 Top-K 的全部命中与排名，用 sent_to_model 标明实际送入模型的片段；模型展示的引用是其中 citation_number 非空的子集。只有 sent_to_model 为真的片段可被标为引用。
 
 文档编号与版本通过 chunk 关联查询，不额外冗余保存私人原文快照。生成后的保存、返回和历史读取都检查所有 sent_to_model 片段是否仍是有效可访问版本，不能只检查显式引用。检索记录与模型调用记录用于复核评测，访问权限与本人会话一致。
 
@@ -204,9 +206,9 @@ TEACHING 的所有者须为该课任课教师；NOTE 的所有者须为该课有
 
 ### 删除资料与保存回答
 
-删除在事务内设 DELETED、作废当前分块并取消未完成任务；提交后再清理文件。旧 worker 的发布检查必须失败。
+删除在事务内设 DELETED、作废当前分块并取消未完成任务。旧文件仍留在受控目录，不再通过应用开放。旧 worker 的发布检查必须失败。
 
-模型生成在事务外完成。保存答案前重新检查全部送入模型的证据片段版本及访问资格；有变化则丢弃该答案并返回重试提示。答案与证据记录在同一事务提交；模型调用失败也保留可得的尝试记录用于核对成本。后续读取历史仍需检查全部上下文依赖。
+模型生成在事务外完成。保存答案前重新检查全部送入模型的证据片段版本及访问资格；有变化则丢弃该答案并返回重试提示。答案与证据记录在同一事务提交；回答失败时保存错误码，不提供自动计费统计。后续读取历史仍需检查全部上下文依赖。
 
 ## 必须展示的查询
 

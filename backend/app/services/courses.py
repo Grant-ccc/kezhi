@@ -55,7 +55,7 @@ def workspace(user: dict, course_id: int):
                 raise BusinessError(403, "ENROLLMENT_REQUIRED", "请先选修这门课程")
             condition, parameters = "(kind='TEACHING' OR (kind='NOTE' AND owner_id=%s))", (course_id, user["id"])
         cursor.execute(f"SELECT id,title,kind,status,content_version FROM documents WHERE course_id=%s AND status<>'DELETED' AND {condition} ORDER BY id", parameters)
-        return {"course": course, "documents": cursor.fetchall(), "question_answering_available": False}
+        return {"course": course, "documents": cursor.fetchall(), "question_answering_available": True}
 
 
 def lock_course(cursor, course_id: int):

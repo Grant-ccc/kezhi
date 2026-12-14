@@ -33,6 +33,11 @@ def course(monkeypatch, tmp_path):
     connection = connect(root=True)
     try:
         with connection.cursor() as cursor:
+            for table in ("answer_feedback", "answer_evidence"):
+                cursor.execute(f"""DELETE a FROM {table} a JOIN qa_messages m ON m.id=a.message_id
+                                   JOIN qa_sessions s ON s.id=m.session_id WHERE s.course_id=%s""", (identifier,))
+            cursor.execute("DELETE m FROM qa_messages m JOIN qa_sessions s ON s.id=m.session_id WHERE s.course_id=%s", (identifier,))
+            cursor.execute("DELETE FROM qa_sessions WHERE course_id=%s", (identifier,))
             cursor.execute('DELETE FROM retrieval_requests WHERE course_id=%s', (identifier,))
             cursor.execute("DELETE ch FROM document_chunks ch JOIN documents d ON d.id=ch.document_id WHERE d.course_id=%s", (identifier,))
             cursor.execute("DELETE j FROM index_jobs j JOIN documents d ON d.id=j.document_id WHERE d.course_id=%s", (identifier,))

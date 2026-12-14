@@ -1,0 +1,8 @@
+last seat 409 COURSE_FULL
+现场笔记.txt READY 1
+200 海星小组使用紫色文件夹归档 SQL 练习。 [1]
+替换笔记.txt READY 2
+old answer 409 EVIDENCE_CHANGED
+200 海星小组用绿色文件夹归档 SQL 练习。 [1]
+deleted 409
+restored

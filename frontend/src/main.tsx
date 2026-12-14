@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, use
 import { BookOpen, BookMarked, Search, Plus, Library, FileText, History, LogOut, ChevronRight, Check, X, Users, Settings2, LayoutGrid, LoaderCircle, MessageSquare, LockKeyhole, GraduationCap, Sparkles, CircleAlert, ChevronLeft } from 'lucide-react'
 import { api, ApiError, type Course, type CourseList, type CoursePayload, type User, type Workspace } from './api'
 import { CourseWorkspace, MaterialsPage } from './materials'
+import { HistoryPage } from './retrieval'
 import './styles.css'
 
 type AuthState = { user: User | null; refresh: () => Promise<void>; setUser: (user: User | null) => void }
@@ -49,13 +50,13 @@ function Login({ initialError }: { initialError: string }) {
 function Shell() {
   const { user, setUser } = useContext(Auth)
   const currentLocation = useLocation()
-  const currentSection = currentLocation.pathname.startsWith("/materials") ? "资料与笔记" : "课程"
+  const currentSection = ({'/materials':'资料与笔记','/history':'问答记录','/profile':'个人设置'} as Record<string,string>)[currentLocation.pathname] ?? '课程'
   const [logoutError, setLogoutError] = useState('')
   async function logout() {
     try { await api('/auth/logout', { method: 'POST' }); setUser(null) }
     catch (error) { setLogoutError(message(error)) }
   }
-  return <div className="app-shell"><aside className="sidebar"><Link to="/courses" className="logo-link"><Logo /></Link><p className="nav-label">学习空间</p><nav><NavLink to="/courses" end><LayoutGrid size={19} />课程中心</NavLink><NavLink to="/courses?mine=1" className={({ isActive }) => isActive && currentLocation.search.includes('mine=1') ? 'selected-mine' : ''}><BookMarked size={19} />我的课程</NavLink><NavLink to="/materials"><FileText size={19} />资料与笔记</NavLink><span className="nav-disabled"><History size={19} />问答记录<small>待开放</small></span></nav><div className="sidebar-note"><BookOpen size={23} /><p>好的理解，<br />来自有依据的思考。</p><span>让每一份资料有所连接</span></div><div className="profile"><span className="avatar">{user!.display_name[0]}</span><span>{user!.display_name}<small>{user!.role === 'TEACHER' ? '教师空间' : '学生空间'}</small></span><button className="icon-button" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={17} /></button></div>{logoutError && <p className="error">{logoutError}</p>}</aside><div className="main-column"><header className="topbar"><span className="breadcrumb">学习空间<ChevronRight size={14} /><strong>{currentSection}</strong></span><span className="edition">课程学习助手 <span>资料管理版</span></span></header><Routes><Route path="/courses" element={<Courses />} /><Route path="/courses/:courseId" element={<CourseWorkspace user={user!} />} /><Route path="/materials" element={<MaterialsPage user={user!} />} /><Route path="*" element={<Navigate to="/courses" replace />} /></Routes></div></div>
+  return <div className="app-shell"><aside className="sidebar"><Link to="/courses" className="logo-link"><Logo /></Link><p className="nav-label">学习空间</p><nav><NavLink to="/courses" end className={({isActive})=>isActive&&!currentLocation.search.includes("mine=1")?"active":""}><LayoutGrid size={19} />课程中心</NavLink><NavLink to="/courses?mine=1" className={({ isActive }) => isActive && currentLocation.search.includes('mine=1') ? 'active' : ''}><BookMarked size={19} />我的课程</NavLink><NavLink to="/materials"><FileText size={19} />资料与笔记</NavLink><NavLink to="/history"><History size={19} />问答记录</NavLink><NavLink to="/profile"><Settings2 size={19} />个人设置</NavLink></nav><div className="sidebar-note"><BookOpen size={23} /><p>好的理解，<br />来自有依据的思考。</p><span>让每一份资料有所连接</span></div><div className="profile"><span className="avatar">{user!.display_name[0]}</span><span>{user!.display_name}<small>{user!.role === 'TEACHER' ? '教师空间' : '学生空间'}</small></span><button className="icon-button" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut size={17} /></button></div>{logoutError && <p className="error">{logoutError}</p>}</aside><div className="main-column"><header className="topbar"><span className="breadcrumb">学习空间<ChevronRight size={14} /><strong>{currentSection}</strong></span><span className="edition">课程学习助手 <span>SeekDB · RAG</span></span></header><Routes><Route path="/history" element={<HistoryPage />} /><Route path="/profile" element={<Profile />} /><Route path="/courses" element={<Courses />} /><Route path="/courses/:courseId" element={<CourseWorkspace user={user!} />} /><Route path="/materials" element={<MaterialsPage user={user!} />} /><Route path="*" element={<Navigate to="/courses" replace />} /></Routes></div></div>
 }
 
 function Courses() {
@@ -127,3 +128,30 @@ const root = ReactDOM.createRoot(document.getElementById('root')!)
 root.render(<React.StrictMode><BrowserRouter><App /></BrowserRouter></React.StrictMode>)
 
 if (import.meta.hot) import.meta.hot.dispose(() => root.unmount())
+
+function Profile(){
+  const {user,setUser}=useContext(Auth)
+  const [notice,setNotice]=useState('')
+  const [error,setError]=useState('')
+  async function save(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault()
+    const form=e.currentTarget
+    const data=new FormData(form)
+    setError('');setNotice('')
+    try{
+      const result=await api<User>('/auth/me',{method:'PUT',body:JSON.stringify({
+        display_name:data.get('name'),current_password:data.get('current')||null,new_password:data.get('password')||null
+      })})
+      setUser(result);setNotice('已保存');form.reset()
+    }catch(e){setError(message(e))}
+  }
+  return <main className="content subpage"><h1>个人设置</h1><p>{user!.username} · {user!.role==='TEACHER'?'教师':'学生'}</p>
+    <form className="profile-form" onSubmit={save} key={user!.display_name}>
+      <label>显示姓名<input name="name" defaultValue={user!.display_name} required maxLength={120}/></label>
+      <label>当前密码<input name="current" type="password" autoComplete="current-password" placeholder="仅修改密码时需要"/></label>
+      <label>新密码<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={256} placeholder="至少 8 位，留空保留原密码"/></label>
+      {notice&&<p className="notice">{notice}</p>}{error&&<p role="alert" className="error">{error}</p>}
+      <button className="button primary">保存修改</button>
+    </form>
+  </main>
+}

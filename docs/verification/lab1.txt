@@ -1,0 +1,402 @@
+本机终端输出节选。experiment1 最后为原版停止信息，compare 从 300/50 组继续。
+
+===== prepare =====
+实验1：准备 CMRC2018 小型数据集
+原始 article 数量： 2403
+保留文档数量： 300
+有效问题数量： 1104
+剔除异常问题数量： 2
+实验1：CMRC2018 文本切块
+chunk_size： 300
+overlap： 100
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 740
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 0
+正确 Chunk 覆盖率： 1.0000
+
+===== experiment1 =====
+操作系统： Linux
+Python版本： 3.12.16 (main, Nov 24 2026, 05:00:06) [GCC 14.2.0]
+Python位置： /lab/.venv/bin/python
+Python包版本：
+pyseekdb: 1.4.0.post1
+sentence-transformers: 6.1.0
+datasets: 5.0.1
+openai: 3.17.0
+PyTorch版本： 2.15.0+cpu
+实验1：BGE 中文 Embedding 基础测试
+文档向量矩阵形状： (3, 512)
+图书馆工作日几点关门？
+实验1：BGE + SeekDB 最小向量检索
+文档向量矩阵形状： (5, 512)
+Collection 向量维度： 512
+数据库记录数量： 5
+图书馆工作日几点关门？
+ID： doc_001
+实验1：CMRC2018 文本切块
+chunk_size： 300
+overlap： 100
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 740
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 0
+正确 Chunk 覆盖率： 1.0000
+实验1：构建 CMRC2018 SeekDB 向量知识库
+chunk_size： 300
+overlap： 100
+Chunk 数量： 740
+问题数量： 1104
+Embedding 生成耗时： 22.81 秒
+Collection 向量维度： 512
+数据写入耗时： 1.17 秒
+索引刷新耗时： 0.03 秒
+Chunk 数量： 740
+数据库记录数量检查成功
+Chunk 数量： 740
+问题数量： 1104
+向量维度： 512
+chunk_size： 300
+overlap： 100
+实验1：CMRC2018 单问题真实检索
+Collection 向量维度： 512
+Collection 记录数量： 740
+Recall@1： False
+Recall@3： True
+Recall@5： True
+实验1：构造 RAG Prompt（不调用 LLM）
+Collection 记录数量： 740
+Top-3 Context 是否包含标准答案文字： True
+RAG Prompt 构造实验完成
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 300
+overlap： 100
+问题数量： 1104
+问题向量生成耗时： 5.23 秒
+Collection 记录数量： 740
+Collection 向量维度： 512
+全部 SeekDB 查询耗时： 1.42 秒
+chunk_size： 300
+overlap： 100
+Recall@1
+Gold Document：
+  命中数： 1027
+  Recall： 0.9303
+Answer Text：
+  命中数： 850
+  Recall： 0.7699
+Gold Chunk：
+  命中数： 838
+  Recall： 0.7591
+Recall@3
+Gold Document：
+  命中数： 1057
+  Recall： 0.9574
+Answer Text：
+  命中数： 1020
+  Recall： 0.9239
+Gold Chunk：
+  命中数： 1017
+  Recall： 0.9212
+Recall@5
+Gold Document：
+  命中数： 1069
+  Recall： 0.9683
+Answer Text：
+  命中数： 1046
+  Recall： 0.9475
+Gold Chunk：
+  命中数： 1042
+  Recall： 0.9438
+Top-1 未命中 Gold Chunk 的问题数： 266
+CMRC2018 批量检索评价完成
+实验1：CMRC2018 文本切块
+chunk_size： 300
+overlap： 50
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 692
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 6
+正确 Chunk 覆盖率： 0.9946
+实验1：构建 CMRC2018 SeekDB 向量知识库
+chunk_size： 300
+overlap： 50
+Chunk 数量： 692
+问题数量： 1104
+Embedding 生成耗时： 27.15 秒
+Collection 向量维度： 512
+数据写入耗时： 1.63 秒
+索引刷新耗时： 0.03 秒
+Chunk 数量： 692
+数据库记录数量检查成功
+Chunk 数量： 692
+问题数量： 1104
+向量维度： 512
+chunk_size： 300
+overlap： 50
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 300
+overlap： 50
+问题数量： 1104
+ValueError: 仍然存在没有 Gold Chunk 的问题：6
+
+===== compare =====
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 300
+overlap： 50
+问题数量： 1104
+仍然存在没有 Gold Chunk 的问题：6
+按全部问题计分，空 Gold 集计为未命中
+问题向量生成耗时： 4.83 秒
+Collection 记录数量： 692
+Collection 向量维度： 512
+全部 SeekDB 查询耗时： 1.24 秒
+chunk_size： 300
+overlap： 50
+Recall@1
+Gold Document：
+  命中数： 1009
+  Recall： 0.9139
+Answer Text：
+  命中数： 831
+  Recall： 0.7527
+Gold Chunk：
+  命中数： 819
+  Recall： 0.7418
+Recall@3
+Gold Document：
+  命中数： 1048
+  Recall： 0.9493
+Answer Text：
+  命中数： 1010
+  Recall： 0.9149
+Gold Chunk：
+  命中数： 1007
+  Recall： 0.9121
+Recall@5
+Gold Document：
+  命中数： 1065
+  Recall： 0.9647
+Answer Text：
+  命中数： 1033
+  Recall： 0.9357
+Gold Chunk：
+  命中数： 1029
+  Recall： 0.9321
+Top-1 未命中 Gold Chunk 的问题数： 285
+CMRC2018 批量检索评价完成
+实验1：CMRC2018 文本切块
+chunk_size： 300
+overlap： 0
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 651
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 36
+正确 Chunk 覆盖率： 0.9674
+实验1：构建 CMRC2018 SeekDB 向量知识库
+chunk_size： 300
+overlap： 0
+Chunk 数量： 651
+问题数量： 1104
+Embedding 生成耗时： 20.63 秒
+Collection 向量维度： 512
+数据写入耗时： 1.46 秒
+索引刷新耗时： 0.03 秒
+Chunk 数量： 651
+数据库记录数量检查成功
+Chunk 数量： 651
+问题数量： 1104
+向量维度： 512
+chunk_size： 300
+overlap： 0
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 300
+overlap： 0
+问题数量： 1104
+仍然存在没有 Gold Chunk 的问题：36
+按全部问题计分，空 Gold 集计为未命中
+问题向量生成耗时： 8.93 秒
+Collection 记录数量： 651
+Collection 向量维度： 512
+全部 SeekDB 查询耗时： 1.55 秒
+chunk_size： 300
+overlap： 0
+Recall@1
+Gold Document：
+  命中数： 999
+  Recall： 0.9049
+Answer Text：
+  命中数： 844
+  Recall： 0.7645
+Gold Chunk：
+  命中数： 833
+  Recall： 0.7545
+Recall@3
+Gold Document：
+  命中数： 1036
+  Recall： 0.9384
+Answer Text：
+  命中数： 981
+  Recall： 0.8886
+Gold Chunk：
+  命中数： 976
+  Recall： 0.8841
+Recall@5
+Gold Document：
+  命中数： 1052
+  Recall： 0.9529
+Answer Text：
+  命中数： 1004
+  Recall： 0.9094
+Gold Chunk：
+  命中数： 1000
+  Recall： 0.9058
+Top-1 未命中 Gold Chunk 的问题数： 271
+CMRC2018 批量检索评价完成
+实验1：CMRC2018 文本切块
+chunk_size： 150
+overlap： 50
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 1460
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 27
+正确 Chunk 覆盖率： 0.9755
+实验1：构建 CMRC2018 SeekDB 向量知识库
+chunk_size： 150
+overlap： 50
+Chunk 数量： 1460
+问题数量： 1104
+Embedding 生成耗时： 30.70 秒
+Collection 向量维度： 512
+数据写入耗时： 1.72 秒
+索引刷新耗时： 0.04 秒
+Chunk 数量： 1460
+数据库记录数量检查成功
+Chunk 数量： 1460
+问题数量： 1104
+向量维度： 512
+chunk_size： 150
+overlap： 50
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 150
+overlap： 50
+问题数量： 1104
+仍然存在没有 Gold Chunk 的问题：27
+按全部问题计分，空 Gold 集计为未命中
+问题向量生成耗时： 5.85 秒
+Collection 记录数量： 1460
+Collection 向量维度： 512
+全部 SeekDB 查询耗时： 1.46 秒
+chunk_size： 150
+overlap： 50
+Recall@1
+Gold Document：
+  命中数： 1044
+  Recall： 0.9457
+Answer Text：
+  命中数： 743
+  Recall： 0.6730
+Gold Chunk：
+  命中数： 726
+  Recall： 0.6576
+Recall@3
+Gold Document：
+  命中数： 1067
+  Recall： 0.9665
+Answer Text：
+  命中数： 966
+  Recall： 0.8750
+Gold Chunk：
+  命中数： 961
+  Recall： 0.8705
+Recall@5
+Gold Document：
+  命中数： 1083
+  Recall： 0.9810
+Answer Text：
+  命中数： 1015
+  Recall： 0.9194
+Gold Chunk：
+  命中数： 1010
+  Recall： 0.9149
+Top-1 未命中 Gold Chunk 的问题数： 378
+CMRC2018 批量检索评价完成
+实验1：CMRC2018 文本切块
+chunk_size： 500
+overlap： 100
+原始文档数量： 300
+有效问题数量： 1104
+原始文档数量： 300
+Chunk 总数量： 421
+有效问题数量： 1104
+无法定位正确 Chunk 的问题数： 0
+正确 Chunk 覆盖率： 1.0000
+实验1：构建 CMRC2018 SeekDB 向量知识库
+chunk_size： 500
+overlap： 100
+Chunk 数量： 421
+问题数量： 1104
+Embedding 生成耗时： 22.46 秒
+Collection 向量维度： 512
+数据写入耗时： 0.89 秒
+索引刷新耗时： 0.03 秒
+Chunk 数量： 421
+数据库记录数量检查成功
+Chunk 数量： 421
+问题数量： 1104
+向量维度： 512
+chunk_size： 500
+overlap： 100
+实验1：批量评价 SeekDB 检索效果
+chunk_size： 500
+overlap： 100
+问题数量： 1104
+按全部问题计分，空 Gold 集计为未命中
+问题向量生成耗时： 6.61 秒
+Collection 记录数量： 421
+Collection 向量维度： 512
+全部 SeekDB 查询耗时： 1.47 秒
+chunk_size： 500
+overlap： 100
+Recall@1
+Gold Document：
+  命中数： 996
+  Recall： 0.9022
+Answer Text：
+  命中数： 944
+  Recall： 0.8551
+Gold Chunk：
+  命中数： 940
+  Recall： 0.8514
+Recall@3
+Gold Document：
+  命中数： 1034
+  Recall： 0.9366
+Answer Text：
+  命中数： 1028
+  Recall： 0.9312
+Gold Chunk：
+  命中数： 1026
+  Recall： 0.9293
+Recall@5
+Gold Document：
+  命中数： 1051
+  Recall： 0.9520
+Answer Text：
+  命中数： 1046
+  Recall： 0.9475
+Gold Chunk：
+  命中数： 1044
+  Recall： 0.9457
+Top-1 未命中 Gold Chunk 的问题数： 164
+CMRC2018 批量检索评价完成
