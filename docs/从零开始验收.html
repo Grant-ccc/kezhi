@@ -31,7 +31,7 @@
 <li>换回 student1，点这门研讨课的“退课 → 确认退课”。重新查看数据库，找到同一行变为 DROPPED，人数归零。不要误退数据库原理。</li></ol>
 <p><b>建议必演的异常</b>　teacher1 点数据库原理的齿轮，将容量从 40 改成 1，点“保存课程”。已有 2 人，后端拒绝“容量不能小于当前已选人数”。取消，重查 SQL，容量仍是 40。这个例子展示写入前拒绝，真正写到一半回滚看下面的建课测试。</p>
 <h3>第 4～5 分钟　演示学生问答与隐私</h3>
-<p>student1 → 数据库原理 → 进入课程。先点“我的笔记”看 B 和 F，说明这里只筛选左侧列表。提问始终查有权访问的全部课程资料。把下面任一问题填到“你的课程问题”，点“提问”。</p>
+<p>student1 → 数据库原理 → 进入课程。先点“我的笔记”看 B 和 F，说明这里只筛选左侧列表。提问始终查有权访问的全部课程资料。把下面任一问题填到“输入课程问题…”，点“提问”。</p>
 <pre>为什么转账不能只扣钱，不加钱？程序中途出错怎么办？</pre>
 <p>等模型回答，点击引用 B 看自己的例题，点 A 看讲义。页面窄时原文在下方。点“有帮助”，进入“问答记录”，再点刚才的问题。讲解时分清“检索候选”和“已引用”。</p>
 <blockquote>老师的 A 讲原理，我的 B 讲具体例子。另一个同学的 D 和问题几乎逐字相同，却不能参加排序。因为 SQL 先判断我的选课状态和笔记归属，模型从没拿到 D。</blockquote>
@@ -41,8 +41,8 @@
 <p>第一题应指向教师 E 和个人 F。解释时加上“非平凡依赖”的前提。第二题会提示资料不足。即使界面有两个最近的候选，也不代表它们能回答天气问题。</p>
 <h3>第 6 分钟　让助教看到资料变化影响答案</h3>
 <p>切到 student3，选 0 / 1 人的<b>数据库实验研讨</b>，进入课程。用这门课可避免影响 A～F。下面两份 TXT 就放在本手册旁边。</p>
-<ol><li>点“上传”，选择 <a href="现场笔记.txt">现场笔记.txt</a>，等到“可检索”。点“查看分块”看原文。提问“海星小组用什么颜色的文件夹归档 SQL 练习？”应答紫色。</li>
-<li>点这份笔记的“替换”，选择 <a href="替换笔记.txt">替换笔记.txt</a>。等版本 2 可检索，再问同一句，应答绿色。到问答记录点较早那条，系统会拒绝显示旧答案。</li>
+<ol><li>点“上传”，选择 <a href="现场笔记.txt">现场笔记.txt</a>，点“保存资料”，等到“可检索”。点“分块”看原文。提问“海星小组用什么颜色的文件夹归档 SQL 练习？”应答紫色。</li>
+<li>点这份笔记的“替换”，选择 <a href="替换笔记.txt">替换笔记.txt</a>，点“保存资料”。等版本 2 可检索，再问同一句，应答绿色。到问答记录点较早那条，系统会拒绝显示旧答案。</li>
 <li>只删除这份临时笔记。再查看刚才绿色那条，同样失效。退掉研讨课恢复 0 / 1。退课后该课历史不再列出。单纯退课会保留本人未删除的笔记，可从“资料与笔记”管理。</li></ol>
 <h3>第 7～8 分钟　讲图、SQL 和代码</h3>
 <p>从学生与课程的多对多关系讲到资料分块，再打开 <code>change_enrollment</code> 和 <code>AUTHORIZED_FROM</code>。如果只给三分钟，优先演示一次选退课与 SQL、一次容量冲突、一次带引用提问和账号切换。其余准备被追问时展示。</p>
@@ -96,7 +96,7 @@ SELECT COUNT(*) FROM enrollments
 <p>两人可以一人操作一人解释，第二遍交换。三人可以分别负责业务与异常、SQL 与事务、问答与权限。这里只是演示分配，实际贡献按真实情况说明。</p>
 <button onclick="document.querySelectorAll('details').forEach(d=>d.open=true)">展开全部答案</button> <button onclick="document.querySelectorAll('details').forEach(d=>d.open=false)">收起自测</button>
 <details><summary>为什么不把资料直接丢给模型？</summary><p>资料多时装不下，也没法控制跨学生可见性。先用 SQL 限定范围和版本，再取相近片段，既减少上下文又能给出处。</p></details><details><summary>课件是公共的，所有人都能下载吗？</summary><p>公共只指这门课的任课老师和有效选课学生。未选课只能浏览课程简介，手工改下载网址仍会被后端拒绝。</p></details><details><summary>老师能看到学生笔记或问答吗？</summary><p>不能。教师候选只允许自己的授课课程和 TEACHING。历史详情必须是该用户自己的检索记录，反馈也一样。</p></details><details><summary>为何不先全库找十条再隐藏别人的？</summary><p>无权资料可能先挤掉合法结果，还可能进入模型。我们的候选 SQL 在排序和截断前已经限定权限。不要拿提示词当权限系统。</p></details><details><summary>没有私人笔记还能回答吗？</summary><p>可以。只找到有依据的讲义时只引用讲义。补查不等于一定有第二份资料，资料不足就提示补充。</p></details><details><summary>文件改名需要重新向量化吗？</summary><p>检索编码的是正文，改名只改标题。替换正文要递增版本，旧块先失效，新版本处理好才可检索。</p></details><details><summary>模型生成中途退课怎么办？</summary><p>回答写入前再锁课程、复查选课和证据。资格失效时不返回生成正文，失败记录没有可见答案。</p></details><details><summary>回答只引用 A，没标出的 B 被删会怎样？</summary><p>如果 B 也进入了上下文，它可能影响结论。历史读取会重新验证整组候选，不能只验证标号的那几段。</p></details><details><summary>HTTP 403、404、409、422 怎么区分？</summary><p>403 是没有课程或操作资格。404 也可用于隐藏他人的私有对象。409 表示与当前状态冲突，例如满员或版本变化。422 表示输入不符合要求。</p></details><details><summary>主键、索引和事务各解决什么？</summary><p>主键定位一条记录，索引加快某些查找，事务让一组改动一起提交或回滚。光有索引不能防止超卖名额。</p></details><details><summary>同一个按钮点两次怎么办？</summary><p>重复选课有状态判断和联合唯一键。上传或检索的同一请求键配合同一内容会复用原记录。主动重新提问会生成新键；反馈按消息唯一键更新。</p></details><details><summary>RAG 是重新训练模型吗？</summary><p>没有训练。先把问题和片段编码，再查 SeekDB，最后把授权原文放进提示词。这一轮是单轮问答，历史仅供回看。</p></details><details><summary>为什么不用教程里的 512 维？</summary><p>教程用 BGE 512 维与 L2。课知沿用设计中的 1024 维列，本地用 Qwen 做编码、余弦距离排序。同样是 1024 维，不同模型的向量也不能直接混用。</p></details><details><summary>为什么阶段报告写百炼和 DeepSeek？</summary><p>数据库、React、FastAPI 和权限方案沿用阶段设计。为方便离线演示新增本地模式，保留云端配置。现场展示的是本地实测，云端回答本轮没有实测。</p></details><details><summary>有什么局限？</summary><p>短文档、小规模精确排序。距离门槛来自少量例题，模型可能错引或误解。旧文件逻辑删除后仍留在受控存储。没有自动 OCR，也没有测全班并发负载。</p></details></section>
-<section id="proof"><h2>08　实机截图与故障处理</h2><p>点图片放大。截图中的时间、耗时和编号属于这一次运行。历史中保留了开发初期模型格式校验失败的记录，带“生成失败”标签的那条没有答案。</p><div class="gallery"><figure><a href="screens/course.jpg"><img alt="course" src="screens/course.jpg"></a><figcaption>课程中心与初始人数</figcaption></figure><figure><a href="screens/full.jpg"><img alt="full" src="screens/full.jpg"></a><figcaption>另一名学生看到名额已满</figcaption></figure><figure><a href="screens/teacher.jpg"><img alt="teacher" src="screens/teacher.jpg"></a><figcaption>任课教师查看名单</figcaption></figure><figure><a href="screens/answer.jpg"><img alt="answer" src="screens/answer.jpg"></a><figcaption>转账题与双来源引用</figcaption></figure><figure><a href="screens/history.jpg"><img alt="history" src="screens/history.jpg"></a><figcaption>回看范式笔记</figcaption></figure><figure><a href="screens/insufficient.jpg"><img alt="insufficient" src="screens/insufficient.jpg"></a><figcaption>天气问题提示依据不足</figcaption></figure></div>
+<section id="proof"><h2>08　实机截图与故障处理</h2><p>点图片放大。截图中的时间、耗时和编号属于这一次运行。本次截图来自独立演示库。</p><div class="gallery"><figure><a href="screens/course.jpg"><img alt="course" src="screens/course.jpg"></a><figcaption>课程中心与初始人数</figcaption></figure><figure><a href="screens/full.jpg"><img alt="full" src="screens/full.jpg"></a><figcaption>另一名学生看到名额已满</figcaption></figure><figure><a href="screens/teacher.jpg"><img alt="teacher" src="screens/teacher.jpg"></a><figcaption>任课教师查看名单</figcaption></figure><figure><a href="screens/answer.jpg"><img alt="answer" src="screens/answer.jpg"></a><figcaption>转账题与双来源引用</figcaption></figure><figure><a href="screens/history.jpg"><img alt="history" src="screens/history.jpg"></a><figcaption>回看回答及其引用</figcaption></figure><figure><a href="screens/insufficient.jpg"><img alt="insufficient" src="screens/insufficient.jpg"></a><figcaption>天气问题提示依据不足</figcaption></figure></div>
 <h3>现场卡住时</h3><ul>
 <li>页面打不开，先看启动窗口有没有“已就绪”。Docker Desktop 要能运行 Linux 容器。端口已占用时先看 <a href="http://127.0.0.1:5173/api/v1/health">健康检查</a>，不要反复双击。数据库连不上时保留 .env 和 Docker 数据卷。</li>
 <li>登录失效就退出重登。登录每个来源地址每分钟最多 10 次尝试，检索每用户每分钟最多 6 个新请求，触发限制就等一分钟。</li>
@@ -104,6 +104,6 @@ SELECT COUNT(*) FROM enrollments
 <li>首次模型加载可能较慢。回答失败可检查 <code>ollama list</code> 是否有两个模型。服务暂时不可用时演示“问答记录”并明确说明是历史结果，恢复后重新提问。</li>
 <li>查询看见 DROPPED 仍有行是预期行为。若研讨课已有 ACTIVE，按第二段查询显示的账号登录，退掉该演示席位后再练。</li>
 </ul><p>进一步核对　<a href="verification/现场验证.md">测试与实际结果</a>　<a href="教程实验记录.md">实验 0 与实验 1</a>　<a href="../README.md">配置和复现</a></p>
-<aside>SDUCS 最终作业页面显示截止 2027 年 1 月 10 日 23:59，现场时间按课程通知。此手册供排练。最终报告仍须按教师提供的格式模板整理，录屏讲解是评优必备。提交前核对组队、实际分工、阶段报告和教师对截图或视频的要求。不要上传 .env、真实私人笔记或数据库卷。</aside>
+<aside>SDUCS 最终作业页面显示截止 2027 年 1 月 10 日 23:59，现场时间按课程通知。由组长分别提交 DOCX 报告、ZIP 源码和 MP4 演示视频。此手册用于排练，视频里由 student3 连续演示选课和笔记更新，按本手册分开练习时请先释放名额。不要上传 .env、真实私人笔记或数据库卷。</aside>
 </section><footer><a href="#start">回到启动清单 ↑</a>　打印前可展开全部答案。</footer></main>
 <script>window.addEventListener('beforeprint',()=>document.querySelectorAll('details').forEach(d=>d.open=true))</script></html>

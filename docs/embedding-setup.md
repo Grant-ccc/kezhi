@@ -1,6 +1,6 @@
 # 配置百炼 Embedding
 
-本项目已选择百炼向量化、SeekDB 检索、DeepSeek 回答。本步骤只配置百炼；DeepSeek 暂不需要填写密钥。
+默认使用本地 Ollama，现场验收可跳过本页。本文只说明可选的百炼向量接口。使用云端问答时请另按 [README](../README.md#可选云端方案) 配置 cloud 模式、独立数据库和 DeepSeek。
 
 ## 你需要完成的操作
 
@@ -39,8 +39,8 @@ Push-Location backend
 Pop-Location
 ```
 
-这会把两段固定的自行编写文本（事务原子性说明、转账问题）分别按 document 和 query 发送，最多两次请求，无自动重试。每段均不足 600 字符，可能计费；当前北京地域模型单价为每百万输入 Token 0.5 元，[价格以百炼页面为准](https://help.aliyun.com/zh/model-studio/model-pricing)。实际用量从返回结果读取，不把字符数当作精确 Token 数或账单。
+这会把两段固定的自行编写文本（事务原子性说明、转账问题）分别按 document 和 query 发送，最多两次请求，无自动重试。每段均不足 600 字符，可能计费，[价格以百炼页面为准](https://help.aliyun.com/zh/model-studio/model-pricing)。实际用量从返回结果读取，不把字符数当作精确 Token 数或账单。
 
 成功的 `embedding_connectivity_passed` 仅说明 API 连通、数量和维度等结构检查通过。输出含服务商请求 ID、实际返回的用量和耗时，未返回的用量为 null；不输出完整向量、密钥或业务资料。出现超时也可能已被服务商处理或计费，核对后再手动重试。
 
-上述连通检查不会发送已上传文件，也不会改变资料状态。另行运行 `app.workers.vectors --live --document-id N` 会将指定资料的片段发送到百炼，并在全部成功后发布向量，操作与上限见 [README](../README.md#运行单份资料向量化)。DeepSeek 尚未调用，完整问答验收仍待后续实现。
+上述连通检查不会发送已上传文件，也不会改变资料状态。另行运行 `app.workers.vectors --live --document-id N` 会将指定资料的片段发送到百炼，并在全部成功后发布向量，操作与上限见 [README](../README.md#可选云端方案)。本地问答已经实测，云端完整链路本次未测试。

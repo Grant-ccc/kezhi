@@ -68,5 +68,5 @@ pytest 使用真实数据库与可控的模型替身，不产生推理费用。c
 ## 资料入口
 
 - [数据库设计与完整 ER](docs/database.md) · [建表](sql/001_schema.sql) · [演示账号与课程](sql/002_seed.sql) · [查询](sql/004_queries.sql)。bootstrap 还会应用 003、005、006、007，处理向量列、任务元数据、检索请求。002 的密码占位符由程序替换，请勿当独立 SQL 全文直接粘贴。
-- [现场验证](docs/verification/现场验证.md) · [教程实验记录](docs/教程实验记录.md) · [原始验收计划](docs/acceptance.md) · [任务书文本](docs/experiment-requirements.txt)。
-- 原项目基线为 Grant-ccc/kezhi 的 6fdec85。早期里程碑及产品规划只代表当时状态。此包供验收、复现与组内练习，课程最终报告和评优录屏需另行按要求准备。
+- [现场验证](docs/verification/现场验证.md) · [教程实验记录](docs/教程实验记录.md) · [任务书文本](docs/experiment-requirements.txt)。
+- 源码包内附启动说明、数据库设计、测试记录和实机截图。最终报告（DOCX）与演示视频（MP4）按课程要求单独交付。
